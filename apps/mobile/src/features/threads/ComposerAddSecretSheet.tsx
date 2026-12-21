@@ -32,6 +32,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 
 const EXAMPLE_KEY_NAME = "API_KEY";
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
@@ -56,7 +57,8 @@ export function ComposerAddSecretSheet(props: {
   const configAtom = serverEnvironment.configValueAtom(props.environmentId);
   const supportsReferences = useAtomValue(
     configAtom,
-    (config) => config?.pastedSecretReferences === true,
+    (config) =>
+      hasFeatureFlag(config, "secretProviders") && config?.pastedSecretReferences === true,
   );
   const secretProviders = useAtomValue(
     configAtom,

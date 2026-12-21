@@ -4687,6 +4687,13 @@ function claudeFileChangeText(output: ClaudeNativeToolOutput): string {
         );
 }
 
+// Claude reports a failed command's exit code only as text that starts its result.
+function claudeCommandExitCode(status: OrchestrationV2TurnItem["status"], output: string) {
+  if (status !== "failed") return {};
+  const match = /^(?:Error: )?Exit code (\d+)(?:\n|$)/.exec(output);
+  return match === null ? {} : { exitCode: Number(match[1]) };
+}
+
 function claudeCommandOutputText(output: ClaudeNativeToolOutput): string {
   const value = claudeNativeToolOutputValue(output);
   if (typeof value === "object" && value !== null) {
@@ -8684,6 +8691,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   input: commandInputFromClaudeTool(input.toolName, input.toolInput),
                   ...commandDescription(nativeToolInput),
                   ...(outputText.length === 0 ? {} : { output: outputText }),
+                  ...claudeCommandExitCode(input.status, outputText),
                 }
               : itemType === "file_change"
                 ? {

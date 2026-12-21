@@ -4752,7 +4752,11 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
   );
 
   // regression: #56543 Claude's PowerShell tool is a shell command like Bash
-  it.effect.each(["Bash", "PowerShell"])("records a Claude %s call as a command", (toolName) =>
+  it.effect.each([
+    { toolName: "Bash", failed: false },
+    { toolName: "PowerShell", failed: false },
+    { toolName: "Bash", failed: true },
+  ])("records a Claude $toolName call as a command (failed: $failed)", ({ toolName, failed }) =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness();
       yield* h.startTurn("List this folder");
@@ -4761,10 +4765,15 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         F.assistantToolUse({ id, name: toolName, input: { command: "Get-ChildItem" } }),
       );
       yield* h.claude.emitAndWait(
-        F.toolResult(
-          { toolUseId: id, content: "README.md" },
-          { toolUseResult: { stdout: "README.md", stderr: "", interrupted: false } },
-        ),
+        failed
+          ? F.toolResult(
+              { toolUseId: id, content: "Exit code 2\nrg: src: No such file", isError: true },
+              { toolUseResult: "Error: Exit code 2\nrg: src: No such file" },
+            )
+          : F.toolResult(
+              { toolUseId: id, content: "README.md" },
+              { toolUseResult: { stdout: "README.md", stderr: "", interrupted: false } },
+            ),
       );
       yield* h.finishTurn("Listed");
 
@@ -4772,12 +4781,18 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         .eventsOf("turn_item.updated")
         .map((e) => e.turnItem)
         .findLast((i) => i.nativeItemRef?.nativeId === id);
-      assert.deepInclude(item, {
-        type: "command_execution",
-        status: "completed",
-        input: "Get-ChildItem",
-        output: "README.md",
-      });
+      assert.deepInclude(
+        item,
+        failed
+          ? { type: "command_execution", status: "failed", input: "Get-ChildItem", exitCode: 2 }
+          : {
+              type: "command_execution",
+              status: "completed",
+              input: "Get-ChildItem",
+              output: "README.md",
+            },
+      );
+      if (!failed) assert.notProperty(item, "exitCode");
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

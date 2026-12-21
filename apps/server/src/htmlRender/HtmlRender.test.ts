@@ -601,6 +601,13 @@ describe("HtmlRender", () => {
       const png = path.join(spacedDir, "my chart.png");
       const page = path.join(spacedDir, "my report.html");
       yield* fileSystem.writeFile(png, PNG_BYTES);
+      // The file URL's `%20` names `John Doe/my chart.png`, not this file at its literal path.
+      const literalDir = path.join(root, "John%20Doe");
+      yield* fileSystem.makeDirectory(literalDir);
+      yield* fileSystem.writeFile(
+        path.join(literalDir, "my%20chart.png"),
+        new TextEncoder().encode("GIF89a decoy"),
+      );
       const pngFileUrl = NodeURL.pathToFileURL(png).href;
       const pageFileUrl = NodeURL.pathToFileURL(page).href;
       const html = `<!doctype html><html><head><style>.a{background:url(${png})}</style></head><body><img src="${pngFileUrl}"></body></html>`;
